@@ -1,0 +1,71 @@
+name: Build S665L kernel (SukiSU Nova + SUSFS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+
+env:
+  KERNEL_REPO: https://github.com/Bocchi-The-Dev/kernel_unisoc-5.4.git
+  KERNEL_SHA: 4d2f5752c18cc9cb307f5cb314128ca9feaa970f
+  SUKISU_REPO: https://github.com/SukiSU-Nova/SukiSU-Nova.git
+  SUKISU_SHA: 5a3ec4145059ed2c4f22c70a16a28a616e104c33
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout CI repo
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flex bison bc cpio libssl-dev xz-utils
+
+      - name: Fetch pinned kernel source
+        run: |
+          mkdir kernel
+          cd kernel
+          git init -q
+          git remote add origin "$KERNEL_REPO"
+          git fetch --depth 1 origin "$KERNEL_SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Fetch SukiSU Nova builtin-new (sparse, kernel/ only)
+        run: |
+          git clone --depth 1 --branch builtin-new --filter=blob:none --no-checkout "$SUKISU_REPO" kernel/KernelSU
+          git -C kernel/KernelSU sparse-checkout init --cone
+          git -C kernel/KernelSU sparse-checkout set kernel
+          git -C kernel/KernelSU fetch --depth 1 origin "$SUKISU_SHA"
+          git -C kernel/KernelSU checkout -q FETCH_HEAD
+          ln -sfn ../KernelSU/kernel kernel/drivers/kernelsu
+          ls -l kernel/drivers/kernelsu/Kconfig
+
+      - name: Prepare config and verify key symbols
+        run: |
+          mkdir -p kernel/out
+          cp configs/build1-sukisu-nova-susfs.config kernel/out/.config
+          make -C kernel LLVM=1 LLVM_IAS=1 O=out olddefconfig
+          cp kernel/out/.config final.config
+          grep -qx 'CONFIG_KSU=y' final.config
+          grep -qx 'CONFIG_KSU_SUSFS=y' final.config
+          grep -qx '# CONFIG_MODULE_SIG is not set' final.config
+          grep -q 'CONFIG_LOCALVERSION="-android12-9-660874-g69e12e217bbb-ab542"' final.config
+          grep '^CONFIG_KSU_SUSFS' final.config | head -20
+
+      - name: Build kernel Image
+        run: make -C kernel LLVM=1 LLVM_IAS=1 O=out -j"$(nproc)" Image
+
+      - name: Compress Image
+        run: xz -9e -k kernel/out/arch/arm64/boot/Image
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: s665l-kernel-${{ github.sha }}
+          path: |
+            kernel/out/arch/arm64/boot/Image.xz
+            final.config
+          if-no-files-found: error
