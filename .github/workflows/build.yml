@@ -22,7 +22,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y flex bison bc cpio libssl-dev xz-utils lld
+          sudo apt-get install -y flex bison bc cpio libssl-dev xz-utils lld llvm
 
       - name: Fetch pinned kernel source
         run: |
@@ -47,7 +47,7 @@ jobs:
         run: |
           mkdir -p kernel/out
           cp configs/build1-sukisu-nova-susfs.config kernel/out/.config
-          clang --version | head -1; make -C kernel LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld O=out olddefconfig
+          clang --version | head -1; make -C kernel LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump READELF=llvm-readelf OBJSIZE=llvm-size STRIP=llvm-strip O=out olddefconfig
           cp kernel/out/.config final.config
           grep -qx 'CONFIG_KSU=y' final.config
           grep -qx 'CONFIG_KSU_SUSFS=y' final.config
@@ -56,7 +56,7 @@ jobs:
           grep '^CONFIG_KSU_SUSFS' final.config | head -20
 
       - name: Build kernel Image
-        run: make -C kernel LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld O=out -j"$(nproc)" Image
+        run: make -C kernel LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump READELF=llvm-readelf OBJSIZE=llvm-size STRIP=llvm-strip O=out -j"$(nproc)" Image
 
       - name: Compress Image
         run: xz -9e -k kernel/out/arch/arm64/boot/Image
