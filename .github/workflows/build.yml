@@ -47,13 +47,23 @@ jobs:
         run: |
           mkdir -p kernel/out
           cp configs/build1-sukisu-nova-susfs.config kernel/out/.config
+          sed -i 's/^CONFIG_LTO_CLANG=y/# CONFIG_LTO_CLANG is not set/; s/^CONFIG_THINLTO=y/# CONFIG_THINLTO is not set/' kernel/out/.config
           clang --version | head -1; make -C kernel LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump READELF=llvm-readelf OBJSIZE=llvm-size STRIP=llvm-strip O=out olddefconfig
           cp kernel/out/.config final.config
           grep -qx 'CONFIG_KSU=y' final.config
           grep -qx 'CONFIG_KSU_SUSFS=y' final.config
           grep -qx '# CONFIG_MODULE_SIG is not set' final.config
+          grep -qx '# CONFIG_LTO_CLANG is not set' final.config
           grep -q 'CONFIG_LOCALVERSION="-android12-9-660874-g69e12e217bbb-ab542"' final.config
           grep '^CONFIG_KSU_SUSFS' final.config | head -20
+
+      - name: Add swap space
+        run: |
+          sudo fallocate -l 16G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=16384
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
 
       - name: Build kernel Image
         run: make -C kernel LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump READELF=llvm-readelf OBJSIZE=llvm-size STRIP=llvm-strip O=out -j3 Image
