@@ -59,10 +59,10 @@ jobs:
 
       - name: Add swap space
         run: |
-          sudo fallocate -l 16G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=16384
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          sudo fallocate -l 8G /ghswapfile || sudo dd if=/dev/zero of=/ghswapfile bs=1M count=8192 || true
+          sudo chmod 600 /ghswapfile || true
+          sudo mkswap /ghswapfile || true
+          sudo swapon /ghswapfile || true
           free -h
 
       - name: Build kernel Image
