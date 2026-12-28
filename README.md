@@ -10,3 +10,12 @@ CI proof-build for the itel S665L (Unisoc Tiger T606 / UMS9230, qogirl6):
 Builds `Image` only (like upstream CI) and uploads Image.xz + final.config as artifacts.
 
 Learning project. Nothing here flashes a partition by itself.
+
+## MeowSU build (build-meowsu.yml)
+
+Same S665L source/config base, root = MeowSU (crexmez/meow-su @ 8204ea4a, KernelSU-Next v3.4.2-based fork).
+
+- Manager package: `com.crxmz.meowsu`
+- Manager signature pins passed to kernel build: `KSU_NEXT_MANAGER_SIZE=0x32b`, `KSU_NEXT_MANAGER_HASH=c90a0f30cff92e7f41d10194abfca1e06d5f3ddfedab44cb68de59ab0bf1c6f2` (MeowSU release keystore cert, SHA-256 of DER)
+- Manager APK must be signed with the same keystore (stored as secrets on crexmez/meow-su; private backup kept by owner — lose it and every installed kernel+manager pair must be replaced)
+- Config: `configs/build-meowsu.config` (SukiSU-based config; olddefconfig drops SukiSU-only symbols, CONFIG_KSU=y kept)
