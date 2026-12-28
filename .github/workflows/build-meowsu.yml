@@ -57,6 +57,7 @@ jobs:
           grep -qx 'CONFIG_KSU=y' final.config
           grep -qx '# CONFIG_MODULE_SIG is not set' final.config
           grep -qx '# CONFIG_LTO_CLANG is not set' final.config
+          grep -qx 'CONFIG_DEBUG_INFO_NONE=y' final.config
           grep -q 'CONFIG_LOCALVERSION="-android12-9-660874-g69e12e217bbb-ab542"' final.config
           grep '^CONFIG_KSU' final.config | head -20
           echo "Manager identity: $MANAGER_PACKAGE $MANAGER_SIZE $MANAGER_HASH"
