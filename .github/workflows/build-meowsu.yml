@@ -17,7 +17,7 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest-8-cores
+    runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
       - name: Checkout CI repo
@@ -26,7 +26,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y flex bison bc cpio libssl-dev xz-utils lld llvm
+          sudo apt-get install -y flex bison bc cpio libssl-dev xz-utils lld llvm mold
 
       - name: Fetch pinned kernel source
         run: |
@@ -71,7 +71,7 @@ jobs:
           free -h
 
       - name: Build kernel Image
-        run: make -C kernel LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump READELF=llvm-readelf OBJSIZE=llvm-size STRIP=llvm-strip O=out KSU_MANAGER_PACKAGE=$MANAGER_PACKAGE KSU_NEXT_MANAGER_SIZE=$MANAGER_SIZE KSU_NEXT_MANAGER_HASH=$MANAGER_HASH KCFLAGS="-Wno-default-const-init-field-unsafe -Wno-default-const-init-var-unsafe" -j4 Image
+        run: make -C kernel LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=mold AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump READELF=llvm-readelf OBJSIZE=llvm-size STRIP=llvm-strip O=out KSU_MANAGER_PACKAGE=$MANAGER_PACKAGE KSU_NEXT_MANAGER_SIZE=$MANAGER_SIZE KSU_NEXT_MANAGER_HASH=$MANAGER_HASH KCFLAGS="-Wno-default-const-init-field-unsafe -Wno-default-const-init-var-unsafe" -j1 Image
 
       - name: Compress Image
         run: xz -9e -k kernel/out/arch/arm64/boot/Image
