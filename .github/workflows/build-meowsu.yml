@@ -17,7 +17,7 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest-8-cores
     timeout-minutes: 300
     steps:
       - name: Checkout CI repo
@@ -64,14 +64,14 @@ jobs:
 
       - name: Add swap space
         run: |
-          sudo fallocate -l 8G /ghswapfile || sudo dd if=/dev/zero of=/ghswapfile bs=1M count=8192 || true
+          sudo fallocate -l 4G /ghswapfile || sudo dd if=/dev/zero of=/ghswapfile bs=1M count=4096 || true
           sudo chmod 600 /ghswapfile || true
           sudo mkswap /ghswapfile || true
           sudo swapon /ghswapfile || true
           free -h
 
       - name: Build kernel Image
-        run: make -C kernel LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump READELF=llvm-readelf OBJSIZE=llvm-size STRIP=llvm-strip O=out KSU_MANAGER_PACKAGE=$MANAGER_PACKAGE KSU_NEXT_MANAGER_SIZE=$MANAGER_SIZE KSU_NEXT_MANAGER_HASH=$MANAGER_HASH KCFLAGS="-Wno-default-const-init-field-unsafe -Wno-default-const-init-var-unsafe" -j1 Image
+        run: make -C kernel LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump READELF=llvm-readelf OBJSIZE=llvm-size STRIP=llvm-strip O=out KSU_MANAGER_PACKAGE=$MANAGER_PACKAGE KSU_NEXT_MANAGER_SIZE=$MANAGER_SIZE KSU_NEXT_MANAGER_HASH=$MANAGER_HASH KCFLAGS="-Wno-default-const-init-field-unsafe -Wno-default-const-init-var-unsafe" -j4 Image
 
       - name: Compress Image
         run: xz -9e -k kernel/out/arch/arm64/boot/Image
