@@ -70,7 +70,7 @@ jobs:
           free -h
 
       - name: Build kernel Image
-        run: make -C kernel LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump READELF=llvm-readelf OBJSIZE=llvm-size STRIP=llvm-strip O=out KSU_MANAGER_PACKAGE=$MANAGER_PACKAGE KSU_NEXT_MANAGER_SIZE=$MANAGER_SIZE KSU_NEXT_MANAGER_HASH=$MANAGER_HASH -j3 Image
+        run: make -C kernel LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump READELF=llvm-readelf OBJSIZE=llvm-size STRIP=llvm-strip O=out KSU_MANAGER_PACKAGE=$MANAGER_PACKAGE KSU_NEXT_MANAGER_SIZE=$MANAGER_SIZE KSU_NEXT_MANAGER_HASH=$MANAGER_HASH -j2 Image
 
       - name: Compress Image
         run: xz -9e -k kernel/out/arch/arm64/boot/Image
