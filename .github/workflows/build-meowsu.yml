@@ -49,8 +49,8 @@ jobs:
 
       - name: Prepare config and verify key symbols
         run: |
-          sed -i 's/ -n -T/ -T/' kernel/arch/arm64/kernel/vdso/Makefile
-          [ -f kernel/arch/arm64/kernel/vdso32/Makefile ] && sed -i 's/ -n -T/ -T/' kernel/arch/arm64/kernel/vdso32/Makefile || true
+          sed -i '1i LD := ld.lld' kernel/arch/arm64/kernel/vdso/Makefile
+          [ -f kernel/arch/arm64/kernel/vdso32/Makefile ] && sed -i '1i LD := ld.lld' kernel/arch/arm64/kernel/vdso32/Makefile || true
           mkdir -p kernel/out
           cp configs/build-meowsu.config kernel/out/.config
           sed -i 's/^CONFIG_LTO_CLANG=y/# CONFIG_LTO_CLANG is not set/; s/^CONFIG_THINLTO=y/# CONFIG_THINLTO is not set/' kernel/out/.config
