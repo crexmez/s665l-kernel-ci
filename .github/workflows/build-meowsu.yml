@@ -1,0 +1,85 @@
+name: Build S665L kernel (MeowSU)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+
+env:
+  KERNEL_REPO: https://github.com/Bocchi-The-Dev/kernel_unisoc-5.4.git
+  KERNEL_SHA: 4d2f5752c18cc9cb307f5cb314128ca9feaa970f
+  MEOWSU_REPO: https://github.com/crexmez/meow-su.git
+  MEOWSU_SHA: 8204ea4ac803be3dde0635625db7e5db8996de86
+  # Manager identity pins (public: keystore cert size + SHA-256, see keystore backup)
+  MANAGER_PACKAGE: com.crxmz.meowsu
+  MANAGER_SIZE: "0x32b"
+  MANAGER_HASH: c90a0f30cff92e7f41d10194abfca1e06d5f3ddfedab44cb68de59ab0bf1c6f2
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout CI repo
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flex bison bc cpio libssl-dev xz-utils lld llvm
+
+      - name: Fetch pinned kernel source
+        run: |
+          mkdir kernel
+          cd kernel
+          git init -q
+          git remote add origin "$KERNEL_REPO"
+          git fetch --depth 1 origin "$KERNEL_SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Fetch MeowSU main (sparse, kernel/ only)
+        run: |
+          git clone --depth 1 --branch main --filter=blob:none --no-checkout "$MEOWSU_REPO" kernel/KernelSU
+          git -C kernel/KernelSU sparse-checkout init --cone
+          git -C kernel/KernelSU sparse-checkout set kernel
+          git -C kernel/KernelSU fetch --depth 1 origin "$MEOWSU_SHA"
+          git -C kernel/KernelSU checkout -q FETCH_HEAD
+          ln -sfn ../KernelSU/kernel kernel/drivers/kernelsu
+          ls -l kernel/drivers/kernelsu/Kconfig
+
+      - name: Prepare config and verify key symbols
+        run: |
+          mkdir -p kernel/out
+          cp configs/build-meowsu.config kernel/out/.config
+          sed -i 's/^CONFIG_LTO_CLANG=y/# CONFIG_LTO_CLANG is not set/; s/^CONFIG_THINLTO=y/# CONFIG_THINLTO is not set/' kernel/out/.config
+          clang --version | head -1; make -C kernel LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump READELF=llvm-readelf OBJSIZE=llvm-size STRIP=llvm-strip O=out olddefconfig
+          cp kernel/out/.config final.config
+          grep -qx 'CONFIG_KSU=y' final.config
+          grep -qx '# CONFIG_MODULE_SIG is not set' final.config
+          grep -qx '# CONFIG_LTO_CLANG is not set' final.config
+          grep -q 'CONFIG_LOCALVERSION="-android12-9-660874-g69e12e217bbb-ab542"' final.config
+          grep '^CONFIG_KSU' final.config | head -20
+          echo "Manager identity: $MANAGER_PACKAGE $MANAGER_SIZE $MANAGER_HASH"
+
+      - name: Add swap space
+        run: |
+          sudo fallocate -l 8G /ghswapfile || sudo dd if=/dev/zero of=/ghswapfile bs=1M count=8192 || true
+          sudo chmod 600 /ghswapfile || true
+          sudo mkswap /ghswapfile || true
+          sudo swapon /ghswapfile || true
+          free -h
+
+      - name: Build kernel Image
+        run: make -C kernel LLVM=1 LLVM_IAS=1 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump READELF=llvm-readelf OBJSIZE=llvm-size STRIP=llvm-strip O=out KSU_MANAGER_PACKAGE=$MANAGER_PACKAGE KSU_NEXT_MANAGER_SIZE=$MANAGER_SIZE KSU_NEXT_MANAGER_HASH=$MANAGER_HASH -j3 Image
+
+      - name: Compress Image
+        run: xz -9e -k kernel/out/arch/arm64/boot/Image
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: s665l-meowsu-kernel-${{ github.sha }}
+          path: |
+            kernel/out/arch/arm64/boot/Image.xz
+            final.config
+          if-no-files-found: error
